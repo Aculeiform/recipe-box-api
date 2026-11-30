@@ -15,18 +15,43 @@ from dotenv import load_dotenv
 load_dotenv()
 
 JWT_SECRET = os.getenv("JWT_SECRET")
-
+from flask import current_app
 
 from flask import Flask, g, jsonify, request
 from security import hash_password, verify_password
-DATABASE = "recipes.db"
+from .config import DevelopmentConfig, ProductionConfig, TestingConfig
 
-app = Flask(__name__)
+def create_app(config_name="development"):
+    app = Flask(__name__)
+
+
+    config_map = {
+        "development": DevelopmentConfig,
+        "production": ProductionConfig,
+        "testing": TestingConfig,
+    }
+
+    app.config.from_object(config_map[config_name])
+
+    @app.get("/recipes")
+    def list_recipes():
+        rows = get_db().execute(
+            "SELECT * FROM recipes WHERE is_public = 1 ORDER BY id"
+        ).fetchall()
+
+        return jsonify([recipe_to_dict(r) for r in rows])
+
+
+    # later: config, routes, etc.
+    return app
+
+app = create_app()
+
 
 
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(DATABASE)
+        g.db = sqlite3.connect(current_app.config["DATABASE"])
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
@@ -108,14 +133,6 @@ def owner_or_admin_required(f):
 def hello():
     return jsonify({"message": "Recipe Box API", "recipes": "/recipes"})
 
-
-@app.get("/recipes")
-def list_recipes():
-    rows = get_db().execute(
-        "SELECT * FROM recipes WHERE is_public = 1 ORDER BY id"
-    ).fetchall()
-
-    return jsonify([recipe_to_dict(r) for r in rows])
 
 @app.get("/recipes/<int:recipe_id>")
 @token_required
@@ -242,8 +259,8 @@ def register():
     password_hash = hash_password(password)
 
     try:
-        with sqlite3.connect("recipes.db") as conn:
-            cursor = conn.execute(
+            with sqlite3.connect(current_app.config["DATABASE"]) as conn:
+                cursor = conn.execute(
                 """
                 INSERT INTO users (username, email, password_hash)
                 VALUES (?, ?, ?)
@@ -277,7 +294,7 @@ def login():
     if not isinstance(password, str) or not password:
         return jsonify({"error": "Password is required"}), 400
 
-    with sqlite3.connect("recipes.db") as conn:
+    with sqlite3.connect(current_app.config["DATABASE"]) as conn:
         conn.row_factory = sqlite3.Row
 
         row = conn.execute(
