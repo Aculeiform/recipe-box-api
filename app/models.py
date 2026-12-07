@@ -23,6 +23,7 @@ class Recipe(db.Model):
     is_public = db.Column(db.Integer, nullable=False, server_default="1")
     owner_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     owner = db.relationship("User", back_populates="recipes")
+    difficulty = db.Column(db.String(20), nullable=True)
 
 def get_recipe_by_id(recipe_id):
     return Recipe.query.filter_by(id=recipe_id).first()

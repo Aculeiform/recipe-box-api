@@ -7,12 +7,13 @@ from .services.recipe_service import get_recipes_for_owner
 from .services.recipe_service import get_public_recipes
 from .services.recipe_service import get_recipe_by_id
 from .models import Recipe
-from .extensions import db
+from .extensions import db, cache
 from sqlalchemy.exc import IntegrityError
 
 recipes_bp = Blueprint("recipes", __name__)
 
 @recipes_bp.get("/recipes")
+@cache.cached(timeout=60)
 def list_recipes():
     recipes = get_public_recipes()
     return jsonify([recipe_model_to_dict(r) for r in recipes])

@@ -12,6 +12,8 @@ class Config:
     SECRET_KEY = get_required_env("JWT_SECRET")
     DATABASE = get_required_env("DATABASE_PATH")
     BASELINE_DB = "baseline.db"
+    CACHE_TYPE = "SimpleCache"
+    CACHE_DEFAULT_TIMEOUT = 60
 
 
 class DevelopmentConfig(Config):
