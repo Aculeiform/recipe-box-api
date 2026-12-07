@@ -11,10 +11,13 @@ def get_required_env(name: str) -> str:
 class Config:
     SECRET_KEY = get_required_env("JWT_SECRET")
     DATABASE = get_required_env("DATABASE_PATH")
+    BASELINE_DB = "baseline.db"
 
 
 class DevelopmentConfig(Config):
     DEBUG = True
+    SQLALCHEMY_DATABASE_URI = "sqlite:///" + os.path.abspath(Config.DATABASE)
+    BASELINE_DATABASE_URI = "sqlite:///" + os.path.abspath(Config.BASELINE_DB)
 
 
 class ProductionConfig(Config):
