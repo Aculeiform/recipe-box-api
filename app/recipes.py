@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 recipes_bp = Blueprint("recipes", __name__)
 
 @recipes_bp.get("/recipes")
-@cache.cached(timeout=60)
+@cache.cached(timeout=60, key_prefix="public_recipes")
 def list_recipes():
     recipes = get_public_recipes()
     return jsonify([recipe_model_to_dict(r) for r in recipes])
@@ -32,6 +32,19 @@ def get_recipe(recipe_id):
 
     return jsonify(recipe_model_to_dict(recipe))
 
+@recipes_bp.get("/recipes/<int:recipe_id>/spice")
+@token_required
+def get_recipe_spice(recipe_id):
+    recipe = db.session.get(Recipe, recipe_id)
+
+    if recipe is None:
+        return jsonify({"error": "Recipe not found"}), 404
+
+    if not recipe.is_public:
+        if recipe.owner_id != g.user_id and g.role != "admin":
+            return jsonify({"error": "Forbidden"}), 403
+
+    return jsonify({"spice": recipe.spice}), 200
 
 @recipes_bp.post("/recipes")
 @token_required
@@ -44,6 +57,12 @@ def create_recipe():
 
     is_public = 1 if data.get("is_public", True) else 0
 
+    spice = data.get("spice")
+
+    if spice is not None:
+        if type(spice) is not int or not 1 <= spice <= 5:
+            return jsonify({"error": "Spice must be an integer between 1 and 5"}), 400
+
     try:
         row = insert_recipe(
             data["title"],
@@ -51,14 +70,15 @@ def create_recipe():
             data.get("instructions", ""),
             is_public,
             user_id,
+            spice=spice
         )
 
     except IntegrityError:
         db.session.rollback()
         return jsonify({"error": "a recipe with that title already exists"}), 409
 
+    cache.delete("public_recipes")
     return jsonify(recipe_model_to_dict(row)), 201
-
 
 @recipes_bp.patch("/recipes/<int:recipe_id>")
 @token_required
@@ -76,10 +96,16 @@ def update_recipe(recipe_id):
 
     updated = False
 
-    for column in ("title", "ingredients", "instructions"):
+    for column in ("title", "ingredients", "instructions", "difficulty", "spice"):
         if column in data:
             setattr(recipe, column, data[column])
             updated = True
+
+    if "spice" in data:
+        spice = data["spice"]
+        if spice is not None:
+            if type(spice) is not int or not 1 <= spice <= 5:
+                return jsonify({"error": "Spice must be an integer between 1 and 5"}), 400        
 
     if "is_public" in data:
         recipe.is_public = 1 if data["is_public"] else 0
@@ -94,7 +120,7 @@ def update_recipe(recipe_id):
     except IntegrityError:
         db.session.rollback()
         return jsonify({"error": "a recipe with that title already exists"}), 409
-
+    cache.delete("public_recipes")
     return jsonify(recipe_model_to_dict(recipe))
 
 
@@ -109,6 +135,7 @@ def delete_recipe(recipe_id):
 
     db.session.delete(recipe)
     db.session.commit()
+    cache.delete("public_recipes")
 
     return "", 204
 
@@ -125,4 +152,6 @@ def recipe_model_to_dict(recipe):
         "ingredients": recipe.ingredients,
         "instructions": recipe.instructions,
         "is_public": bool(recipe.is_public),
+        "spice": recipe.spice,
+        "difficulty": recipe.difficulty,
     }

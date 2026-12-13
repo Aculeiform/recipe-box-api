@@ -13,7 +13,7 @@ load_dotenv()
 
 from .auth import auth_bp
 from .config import DevelopmentConfig, ProductionConfig, TestingConfig
-from .extensions import db, migrate, cache
+from .extensions import db, migrate, cache, limiter
 
 def recipe_to_dict(row):
     return {
@@ -39,6 +39,7 @@ def create_app(config_name="development"):
     db.init_app(app)
     migrate.init_app(app, db)
     cache.init_app(app)
+    limiter.init_app(app)
 
     app.register_blueprint(auth_bp)
 

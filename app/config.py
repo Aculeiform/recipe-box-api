@@ -14,7 +14,7 @@ class Config:
     BASELINE_DB = "baseline.db"
     CACHE_TYPE = "SimpleCache"
     CACHE_DEFAULT_TIMEOUT = 60
-
+    RATELIMIT_STORAGE_URI = "memory://"
 
 class DevelopmentConfig(Config):
     DEBUG = True

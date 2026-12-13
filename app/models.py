@@ -24,17 +24,23 @@ class Recipe(db.Model):
     owner_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     owner = db.relationship("User", back_populates="recipes")
     difficulty = db.Column(db.String(20), nullable=True)
+    spice = db.Column(db.Integer, nullable=True)
+
+    __table_args__ = (
+    db.CheckConstraint("spice BETWEEN 1 AND 5", name="check_spice_range"),
+)
 
 def get_recipe_by_id(recipe_id):
     return Recipe.query.filter_by(id=recipe_id).first()
 
-def insert_recipe(title, ingredients, instructions, is_public, user_id):
+def insert_recipe(title, ingredients, instructions, is_public, user_id, spice=None):
     recipe = Recipe(
         title=title,
         ingredients=ingredients,
         instructions=instructions,
         is_public=is_public,
-        owner_id=user_id
+        owner_id=user_id,
+        spice=spice
     )
 
     db.session.add(recipe)
